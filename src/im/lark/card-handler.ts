@@ -100,6 +100,7 @@ import { createRepoWorktree, removeRepoWorktree, dirSuffixForBranch, pushWorktre
 import { withCodexAppContext } from '../../utils/codex-app-context.js';
 import { isRiffBackendSession, resolvePairedSpawnBackendType } from '../../core/persistent-backend.js';
 import { sessionConfiguredRuntimeDisplayName } from '../../core/cli-runtime-display.js';
+import { sessionEffectiveCliPathOverride } from '../../core/cli-session-identity.js';
 import { worktreeSlugFromContextAI } from '../../services/worktree-slug-ai.js';
 import { t, localeForBot, isLocale, type Locale } from '../../i18n/index.js';
 import {
@@ -533,7 +534,7 @@ export async function commitRepoSelection(
             pendingPrompt,
             ds.session.sessionId,
             effectiveCliId,
-            botCfg.cliPathOverride,
+            sessionEffectiveCliPathOverride(ds.session, botCfg.cliPathOverride),
             ds.pendingAttachments,
             ds.pendingMentions,
             availableBots,

@@ -2216,6 +2216,36 @@ describe('handleCommand', () => {
       expect(replyContent).toContain('v1.0.42');
     });
 
+    it('shows the pending snapshot CLI on /status before spawn', async () => {
+      const ds = makeDaemonSession({
+        hasHistory: false,
+        worker: null,
+        session: makeSession({
+          cliId: undefined,
+          cliLaunchSnapshot: {
+            version: 1,
+            state: 'pending',
+            entryId: 'hermes',
+            cliId: 'hermes',
+            cliRuntime: null,
+            cliPathOverride: '/opt/hermes',
+            wrapperCli: null,
+            model: null,
+            reasoningEffort: null,
+            launchShell: null,
+            startupCommands: [],
+          },
+        }),
+      });
+      const deps = makeDeps(ds);
+
+      await handleCommand('/status', ROOT_ID, makeLarkMessage('/status'), deps, LARK_APP_ID);
+
+      const replyContent = (deps.sessionReply as ReturnType<typeof vi.fn>).mock.calls[0][1] as string;
+      expect(replyContent).toContain('hermes:');
+      expect(replyContent).not.toContain('Claude:');
+    });
+
     it('shows configured runtime identity but keeps legacy path copy as Codex', async () => {
       const configured = makeDaemonSession({
         session: makeSession({
@@ -3377,7 +3407,7 @@ describe('handleCommand', () => {
             entryId: 'codex',
             cliId: 'codex',
             cliRuntime: null,
-            cliPathOverride: null,
+            cliPathOverride: '/opt/selected-codex',
             wrapperCli: null,
             model: null,
             reasoningEffort: null,
@@ -3390,6 +3420,7 @@ describe('handleCommand', () => {
       await handleCommand('/repo', ROOT_ID, makeLarkMessage('/repo'), makeDeps(ds), LARK_APP_ID);
 
       expect(vi.mocked(buildNewTopicCliInput).mock.calls[0]?.[2]).toBe('codex');
+      expect(vi.mocked(buildNewTopicCliInput).mock.calls[0]?.[3]).toBe('/opt/selected-codex');
     });
 
     it('submits chat context when bare /repo follows an empty group-join prompt', async () => {
