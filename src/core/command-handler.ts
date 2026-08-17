@@ -102,6 +102,7 @@ import {
   configuredRuntimeDisplayName,
   sessionConfiguredRuntimeDisplayName,
 } from './cli-runtime-display.js';
+import { sessionEffectiveCliId, sessionEffectiveCliPathOverride } from './cli-session-identity.js';
 import { isSessionGroup } from '../services/session-groups-store.js';
 
 // ─── Exported constants ──────────────────────────────────────────────────────
@@ -441,9 +442,12 @@ function botDisplayName(larkAppId: string): string {
 
 function sessionCliDisplayName(ds: DaemonSession): string {
   const botCfg = getBot(ds.larkAppId).config;
-  const configured = sessionConfiguredRuntimeDisplayName(ds.session, botCfg.cliRuntime);
+  const configured = configuredRuntimeDisplayName(ds.session.cliLaunchSnapshot?.cliRuntime)
+    ?? (ds.session.cliLaunchSnapshot
+      ? undefined
+      : sessionConfiguredRuntimeDisplayName(ds.session, botCfg.cliRuntime));
   if (configured) return configured;
-  return getCliDisplayName(ds.session.cliId ?? botCfg.cliId);
+  return getCliDisplayName(sessionEffectiveCliId(ds.session, botCfg.cliId));
 }
 
 function formatUptime(ms: number): string {
@@ -1725,7 +1729,8 @@ export async function handleCommand(
             }
             const selfBot = getBot(current.larkAppId);
             const botCfg = selfBot.config;
-            const effectiveCliId = current.session.cliLaunchSnapshot?.cliId ?? current.session.cliId ?? botCfg.cliId;
+            const effectiveCliId = sessionEffectiveCliId(current.session, botCfg.cliId);
+            const effectiveCliPath = sessionEffectiveCliPathOverride(current.session, botCfg.cliPathOverride);
             const pendingPrompt = current.pendingPrompt ?? '';
             const pendingRawInput = current.pendingRawInput;
             const hasBufferedInput = pendingPrompt.trim().length > 0
@@ -1747,7 +1752,7 @@ export async function handleCommand(
                 pendingPrompt,
                 current.session.sessionId,
                 effectiveCliId,
-                current.session.cliPathOverride ?? botCfg.cliPathOverride,
+                effectiveCliPath,
                 current.pendingAttachments,
                 current.pendingMentions,
                 availableBots,
@@ -2223,23 +2228,27 @@ export async function handleCommand(
           const idle = formatUptime(Date.now() - ds.lastMessageAt);
           const termUrl = ds.workerPort ? buildTerminalUrl(ds) : '-';
           const botCfg = getBot(ds.larkAppId).config;
+          const effectiveCliId = sessionEffectiveCliId(ds.session, botCfg.cliId);
           const migratedFrozenRuntime = ds.session.agentFrozen && !ds.session.cliRuntime
             ? resolveCliRuntime({
-                cliId: ds.session.cliId ?? botCfg.cliId,
-                cliPathOverride: ds.session.cliPathOverride,
+                cliId: effectiveCliId,
+                cliPathOverride: ds.session.cliLaunchSnapshot?.cliPathOverride ?? ds.session.cliPathOverride,
                 context: 'status session cliRuntime',
               })
             : undefined;
-          const effectiveRuntime = ds.session.cliRuntime
+          const effectiveRuntime = ds.session.cliLaunchSnapshot?.cliRuntime
+            ?? ds.session.cliRuntime
             ?? migratedFrozenRuntime
-            ?? (!ds.session.agentFrozen ? botCfg.cliRuntime : undefined);
-          const effectivePath = ds.session.agentFrozen
-            ? ds.session.cliPathOverride
-            : ds.session.cliPathOverride ?? botCfg.cliPathOverride;
+            ?? (!ds.session.cliLaunchSnapshot && !ds.session.agentFrozen ? botCfg.cliRuntime : undefined);
+          const effectivePath = ds.session.cliLaunchSnapshot
+            ? sessionEffectiveCliPathOverride(ds.session, botCfg.cliPathOverride)
+            : ds.session.agentFrozen
+              ? ds.session.cliPathOverride
+              : ds.session.cliPathOverride ?? botCfg.cliPathOverride;
           const runtimeName = configuredRuntimeDisplayName(effectiveRuntime)
-            ?? getCliDisplayName(ds.session.cliId ?? botCfg.cliId);
+            ?? getCliDisplayName(effectiveCliId);
           const latestRuntimeVersion = getCurrentCliVersion(runtimeInstallationKey({
-            cliId: ds.session.cliId ?? botCfg.cliId,
+            cliId: effectiveCliId,
             cliRuntime: effectiveRuntime,
             cliPathOverride: effectivePath,
           }));

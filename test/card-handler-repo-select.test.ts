@@ -441,7 +441,7 @@ describe('repo select card — plain switch', () => {
           entryId: 'codex',
           cliId: 'codex',
           cliRuntime: null,
-          cliPathOverride: null,
+          cliPathOverride: '/opt/selected-codex',
           wrapperCli: null,
           model: null,
           reasoningEffort: null,
@@ -455,6 +455,7 @@ describe('repo select card — plain switch', () => {
     await handleCardAction(makeSelectEvent('repo_switch', '/repos/alpha'), deps, APP_ID);
 
     expect(vi.mocked(buildNewTopicCliInput).mock.calls[0]?.[2]).toBe('codex');
+    expect(vi.mocked(buildNewTopicCliInput).mock.calls[0]?.[3]).toBe('/opt/selected-codex');
   });
 
   // ─── empty start (no buffered user input at all) ─────────────────────────

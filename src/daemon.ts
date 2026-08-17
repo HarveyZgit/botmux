@@ -134,6 +134,7 @@ import { scanProjects, scanMultipleProjects } from './services/project-scanner.j
 import { buildQuotaExhaustedCard, buildRepoSelectCard, buildStreamingCard, getCliDisplayName } from './im/lark/card-builder.js';
 import { codexServiceTierBadge } from './services/codex-service-tier.js';
 import { sessionConfiguredRuntimeDisplayName } from './core/cli-runtime-display.js';
+import { sessionEffectiveCliId, sessionEffectiveCliPathOverride } from './core/cli-session-identity.js';
 import { isLocalCliOpenReady } from './services/local-cli-opener.js';
 import { RECEIVED_REACTION_EMOJI_TYPE, SUBSTITUTE_RECEIVED_REACTION_EMOJI_TYPE } from './core/pending-response.js';
 import { t as tr, botLocale, localeForBot } from './i18n/index.js';
@@ -19233,8 +19234,8 @@ async function handleThreadReplyAdmitted(
           attachments,
           mentions: parsed.mentions,
           isAdoptMode: false,
-          cliId: ds.session.cliLaunchSnapshot?.cliId ?? ds.session.cliId ?? botCfg.cliId,
-          cliPathOverride: ds.session.cliPathOverride ?? botCfg.cliPathOverride,
+          cliId: sessionEffectiveCliId(ds.session, botCfg.cliId),
+          cliPathOverride: sessionEffectiveCliPathOverride(ds.session, botCfg.cliPathOverride),
           sender: followUpSender,
           larkAppId,
           chatId: ds.session.chatId,
@@ -19608,7 +19609,7 @@ async function handleThreadReplyAdmitted(
           promptContent,
           ds.session.sessionId,
           effectiveCliId,
-          ds.session.cliPathOverride ?? dsBotCfgForMsg.cliPathOverride,
+          sessionEffectiveCliPathOverride(ds.session, dsBotCfgForMsg.cliPathOverride),
           attachments,
           parsed.mentions,
           openingBots,
@@ -19631,7 +19632,7 @@ async function handleThreadReplyAdmitted(
           mentions: parsed.mentions,
           isAdoptMode: false,
           cliId: effectiveCliId,
-          cliPathOverride: ds.session.cliPathOverride ?? dsBotCfgForMsg.cliPathOverride,
+          cliPathOverride: sessionEffectiveCliPathOverride(ds.session, dsBotCfgForMsg.cliPathOverride),
           sender: turnSender,
           larkAppId,
           chatId: ds.session.chatId,
@@ -19722,8 +19723,8 @@ async function handleThreadReplyAdmitted(
           attachments,
           mentions: parsed.mentions,
           isAdoptMode: false,
-          cliId: ds.session.cliLaunchSnapshot?.cliId ?? ds.session.cliId ?? dsBotCfgForFork.cliId,
-          cliPathOverride: ds.session.cliPathOverride ?? dsBotCfgForFork.cliPathOverride,
+          cliId: sessionEffectiveCliId(ds.session, dsBotCfgForFork.cliId),
+          cliPathOverride: sessionEffectiveCliPathOverride(ds.session, dsBotCfgForFork.cliPathOverride),
           sender: await getThreadSender(),
           larkAppId,
           chatId: ds.session.chatId,
@@ -19767,7 +19768,7 @@ async function handleThreadReplyAdmitted(
     if (ds.session.queuedActivationPending) {
       await stageCurrentBehindQueuedActivation();
       try {
-        const recoverThroughCodexLedger = (ds.session.cliId ?? dsBotCfgForFork.cliId) === 'codex-app';
+        const recoverThroughCodexLedger = sessionEffectiveCliId(ds.session, dsBotCfgForFork.cliId) === 'codex-app';
         forkWorker(
           ds,
           recoverThroughCodexLedger ? '' : (ds.session.queuedActivationInput ?? ''),
